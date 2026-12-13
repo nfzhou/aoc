@@ -1,0 +1,34 @@
+import util.
+
+main =>
+    execute(read_line(), 2026, Location),
+    println(Location).
+
+execute(end_of_file, Acc, Location) => Location = Acc.
+execute(Line, Acc, Location) =>
+    Tokens = split(Line),
+    if Tokens == [] then
+        Next = Acc
+    else
+        ["acc", "=" | Instruction] = Tokens,
+        instruction(Instruction, Acc, Next)
+    end,
+    execute(read_line(), Next, Location).
+
+instruction(["acc", "+", Text | Condition], Acc, Next) =>
+    apply_instruction(Condition, 1, to_integer(Text), Acc, Next).
+instruction([Text, "-", "acc" | Condition], Acc, Next) =>
+    apply_instruction(Condition, -1, to_integer(Text), Acc, Next).
+
+apply_instruction(Condition, Sign, Value, Acc, Next) =>
+    if condition_holds(Condition, Acc) then
+        Next = Sign * Acc + Value
+    else
+        Next = Acc
+    end.
+
+condition_holds([], _) => true.
+condition_holds(["if", "acc", "<", Text], Acc) =>
+    Acc < to_integer(Text).
+condition_holds(["if", "acc", ">", Text], Acc) =>
+    Acc > to_integer(Text).

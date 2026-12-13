@@ -1,0 +1,31 @@
+main =>
+    println(total_cost(read_line(), 0)).
+
+total_cost(end_of_file, Total) = Total.
+total_cost(Line, Total) = Result =>
+    Barcode = [Color : Color in Line, Color != '\r'],
+    if Barcode == [] then
+        Result = total_cost(read_line(), Total)
+    else
+        Known = [{Position, Color} :
+            Position in 0..(Barcode.length - 1),
+            Color = Barcode[Position + 1], Color != '?'],
+        Cost = minimum_period(Known, 1),
+        Result = total_cost(read_line(), Total + Cost)
+    end.
+
+minimum_period(Known, Period) = Cost =>
+    if fits_period(Known, Period) then
+        Cost = Period
+    else
+        Cost = minimum_period(Known, Period + 1)
+    end.
+
+fits_period(Known, Period) =>
+    Slots = new_map(),
+    foreach (Entry in Known)
+        {Position, Color} = Entry,
+        Slot = Position mod Period,
+        Slots.get(Slot, Color) == Color,
+        Slots.put(Slot, Color)
+    end.

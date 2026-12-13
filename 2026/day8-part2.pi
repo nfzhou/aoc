@@ -1,0 +1,41 @@
+import util.
+
+main =>
+    Input = new_map(),
+    read_parameters(read_line(), Input),
+    Seed = to_array(Input.get("Seed")),
+    Start = to_integer(Input.get("Password start")) + 100000000000000,
+    Length = to_integer(Input.get("Password length")),
+    Password = [Char : Position in Start..(Start + Length - 1),
+                       seed_letter(Position, Seed, Seed.length, Char)],
+    if Password != [] then
+        printf("%s", Password)
+    end,
+    nl.
+
+read_parameters(end_of_file, _) => true.
+read_parameters(Line, Input) =>
+    if append(Label, [':' | Value], Line) then
+        Input.put(strip(Label), strip(Value))
+    end,
+    read_parameters(read_line(), Input).
+
+seed_letter(Position, Seed, SeedLength, Char), Position <= SeedLength =>
+    Char = Seed[Position].
+seed_letter(Position, Seed, SeedLength, Char) =>
+    Added = Position - SeedLength,
+    containing_step(Added, 1, Added, Step),
+    Offset = Added - (Step * (Step - 1) div 2),
+    Source = 2 * Step - Offset,
+    Source < Position,
+    seed_letter(Source, Seed, SeedLength, Char).
+
+% Find the first step whose cumulative appended length reaches Added.
+containing_step(_, Low, High, Step), Low == High => Step = Low.
+containing_step(Added, Low, High, Step) =>
+    Mid = (Low + High) div 2,
+    if Mid * (Mid + 1) div 2 >= Added then
+        containing_step(Added, Low, Mid, Step)
+    else
+        containing_step(Added, Mid + 1, High, Step)
+    end.

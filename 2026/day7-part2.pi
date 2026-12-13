@@ -1,0 +1,128 @@
+main =>
+    Pivots = new_map(),
+    read_rules(read_line(), Pivots),
+    reduce_row([{"X", 1}], 0, 0, Pivots, Remaining, RX, RY, Scale),
+    if Remaining == [] then
+        print_coordinate(-RX, Scale),
+        print(","),
+        print_coordinate(-RY, Scale),
+        nl
+    else
+        println("The instructions do not uniquely determine X."),
+        fail
+    end.
+
+read_rules(end_of_file, _) => true.
+read_rules(Line, Rules) =>
+    normalize_spaces(Line, Text),
+    if append(Name, [' ', 'i', 's', ' ' | Description], Text) then
+        parse_rule(Description, Rule),
+        equation(Rule, Name, Terms, X, Y),
+        insert_row(Terms, X, Y, Rules)
+    end,
+    read_rules(read_line(), Rules).
+
+normalize_spaces(Line, Text) =>
+    Reversed = [],
+    PendingSpace = false,
+    foreach (Char in Line)
+        if member(Char, [' ', '\t', '\r']) then
+            if Reversed != [] then
+                PendingSpace := true
+            end
+        else
+            if PendingSpace == true then
+                Reversed := [Char, ' ' | Reversed]
+            else
+                Reversed := [Char | Reversed]
+            end,
+            PendingSpace := false
+        end
+    end,
+    Text = reverse(Reversed).
+
+parse_rule(['a', 't', ' ' | Coordinates], Rule) =>
+    parse_pair(Coordinates, X, Y),
+    Rule = $at(X, Y).
+parse_rule(['b', 'e', 't', 'w', 'e', 'e', 'n', ' ' | Names], Rule) =>
+    append(A, [' ', 'a', 'n', 'd', ' ' | B], Names),
+    Rule = $between(A, B).
+parse_rule(Text, Rule) =>
+    append(Coordinates, [' ', 'f', 'r', 'o', 'm', ' ' | Base], Text),
+    parse_pair(Coordinates, DX, DY),
+    Rule = $offset(Base, DX, DY).
+
+parse_pair(Text, X, Y) =>
+    Compact = [Char : Char in Text, Char != ' '],
+    append(Left, [',' | Right], Compact),
+    parse_int(Left, X),
+    parse_int(Right, Y).
+
+parse_int(['+' | Digits], N) => N = to_integer(Digits).
+parse_int(Digits, N) => N = to_integer(Digits).
+
+equation(at(X, Y), Name, Terms, RX, RY) =>
+    Terms = [{Name, 1}], RX = X, RY = Y.
+equation(offset(Base, DX, DY), Name, Terms, X, Y) =>
+    merge_terms([{Name, 1}], [{Base, -1}], 1, 1, [], Terms),
+    X = DX, Y = DY.
+equation(between(A, B), Name, Terms, X, Y) =>
+    merge_terms([{A, -1}], [{B, -1}], 1, 1, [], Endpoints),
+    merge_terms([{Name, 2}], Endpoints, 1, 1, [], Terms),
+    X = 0, Y = 0.
+
+insert_row(Terms, X, Y, Pivots) =>
+    reduce_row(Terms, X, Y, Pivots, Remaining, RX, RY, _),
+    if Remaining = [{Key, Coeff} | Rest] then
+        Pivots.put(Key, {Coeff, Rest, RX, RY})
+    else
+        if RX != 0; RY != 0 then
+            println("The location instructions are inconsistent."),
+            fail
+        end
+    end.
+
+reduce_row(Terms, X, Y, Pivots, Remaining, RX, RY, Scale) =>
+    eliminate(Terms, X, Y, 1, Pivots, Remaining, RX, RY, Scale).
+
+eliminate(Terms, X, Y, Weight, Pivots, Remaining, RX, RY, Scale) =>
+    if Terms = [{Key, Coeff} | Rest], Pivots.has_key(Key) then
+        {Pivot, Other, PX, PY} = Pivots.get(Key),
+        merge_terms(Rest, Other, Pivot, -Coeff, [], Next),
+        NX = Pivot * X - Coeff * PX,
+        NY = Pivot * Y - Coeff * PY,
+        NW = Pivot * Weight,
+        eliminate(Next, NX, NY, NW, Pivots, Remaining, RX, RY, Scale)
+    else
+        Remaining = Terms, RX = X, RY = Y, Scale = Weight
+    end.
+
+merge_terms(A, B, ScaleA, ScaleB, Acc, Result) =>
+    if A == [], B == [] then
+        Result = reverse(Acc)
+    else
+        if B == []; (A = [{KA, _} | _], B = [{KB, _} | _], KA @< KB) then
+            [{Key, CA} | NextA] = A, NextB = B,
+            Coeff = ScaleA * CA
+        elseif A == []; (A = [{KA, _} | _], B = [{KB, _} | _], KB @< KA) then
+            [{Key, CB} | NextB] = B, NextA = A,
+            Coeff = ScaleB * CB
+        else
+            [{Key, CA} | NextA] = A,
+            [{Key, CB} | NextB] = B,
+            Coeff = ScaleA * CA + ScaleB * CB
+        end,
+        NewAcc = cond(Coeff == 0, Acc, [{Key, Coeff} | Acc]),
+        merge_terms(NextA, NextB, ScaleA, ScaleB, NewAcc, Result)
+    end.
+
+print_coordinate(N, D) =>
+    Divisor = gcd(abs(N), abs(D)),
+    Sign = cond(D < 0, -1, 1),
+    Num = Sign * N div Divisor,
+    Den = abs(D) div Divisor,
+    if Den == 1 then
+        print(Num)
+    else
+        printf("%d/%d", Num, Den)
+    end.

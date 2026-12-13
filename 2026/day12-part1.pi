@@ -1,0 +1,176 @@
+import util.
+
+main => solve_workshop(8).
+main([Text]) => solve_workshop(to_integer(Text)).
+
+solve_workshop(Expansions) =>
+    Rooms = new_map(),
+    read_rooms(read_line(), none, [], Rooms),
+    Graphs = new_map(),
+    foreach (Name in Rooms.keys())
+        {_, Floor} = Rooms.get(Name),
+        floor_graph(Floor, Graph),
+        simplify(Graph, Floor.length),
+        Graphs.put(Name, Graph)
+    end,
+    {_, FloorT} = Rooms.get('T'),
+    expand(Expansions + 1, Rooms, Graphs, FloorT.length, Final, Size),
+    Graph = Final.get('T'),
+    Starts = [{0, Cell} : Cell in Graph.keys(), Cell[2] == 0],
+    Distances = new_map([Entry[2]=0 : Entry in Starts]),
+    Queue = new_min_heap(Starts),
+    shortest(Queue, Graph, Distances, Size - 1, Steps),
+    println(Steps).
+
+read_rooms(end_of_file, Name, Rows, Rooms) => save_room(Name, Rows, Rooms).
+read_rooms(Line, Name, Rows, Rooms) =>
+    Text = strip(Line),
+    if Text = ['R','o','o','m',' ','"',NextName,'"',':'] then
+        save_room(Name, Rows, Rooms),
+        read_rooms(read_line(), NextName, [], Rooms)
+    elseif Text == [] then
+        read_rooms(read_line(), Name, Rows, Rooms)
+    else
+        read_rooms(read_line(), Name, [to_array(Text) | Rows], Rooms)
+    end.
+
+save_room(none, _, _) => true.
+save_room(Name, Rows, Rooms) =>
+    Ordered = to_array(reverse(Rows)),
+    Half = Ordered[1].length,
+    Layout = to_array([Ordered[I] : I in 1..Half]),
+    Floor = to_array([Ordered[I] : I in (Half + 1)..Ordered.length]),
+    Rooms.put(Name, {Layout, Floor}).
+
+floor_graph(Floor, Graph) =>
+    N = Floor.length,
+    Graph = new_map(),
+    foreach (R in 1..N, C in 1..N, Floor[R,C] == '.')
+        Graph.put({R - 1,C - 1}, new_map())
+    end,
+    foreach (Cell in Graph.keys())
+        {R,C} = Cell,
+        foreach (Other in [{R + 1,C},{R,C + 1}], Graph.has_key(Other))
+            add_edge(Graph, Cell, Other, 1)
+        end
+    end.
+
+add_edge(Graph, A, B, Weight) =>
+    AdjA = Graph.get(A),
+    AdjB = Graph.get(B),
+    Best = min(Weight, AdjA.get(B, Weight)),
+    AdjA.put(B, Best),
+    AdjB.put(A, Best).
+
+expand(0, _, Graphs, Size, Final, FinalSize) =>
+    Final = Graphs, FinalSize = Size.
+expand(Levels, Rooms, Graphs, Size, Final, FinalSize) =>
+    Next = new_map(),
+    foreach (Name in Rooms.keys())
+        {Layout, _} = Rooms.get(Name),
+        compose(Layout, Graphs, Size, Graph),
+        simplify(Graph, Layout.length * Size),
+        Next.put(Name, Graph)
+    end,
+    {LayoutT, _} = Rooms.get('T'),
+    expand(Levels - 1, Rooms, Next, LayoutT.length * Size, Final, FinalSize).
+
+compose(Layout, Children, Size, Graph) =>
+    N = Layout.length,
+    Graph = new_map(),
+    foreach (R in 1..N, C in 1..N)
+        Child = Children.get(Layout[R,C]),
+        DR = (R - 1) * Size,
+        DC = (C - 1) * Size,
+        foreach (Cell in Child.keys())
+            {A,B} = Cell,
+            Adjacent = Child.get(Cell),
+            Copy = new_map(),
+            foreach (Edge in Adjacent.to_list())
+                Other = Edge[1],
+                Weight = Edge[2],
+                {U,V} = Other,
+                Copy.put({U + DR,V + DC}, Weight)
+            end,
+            Graph.put({A + DR,B + DC}, Copy)
+        end
+    end,
+    foreach (Cell in Graph.keys())
+        {R,C} = Cell,
+        if R mod Size == Size - 1, Graph.has_key({R + 1,C}) then
+            add_edge(Graph, Cell, {R + 1,C}, 1)
+        end,
+        if C mod Size == Size - 1, Graph.has_key({R,C + 1}) then
+            add_edge(Graph, Cell, {R,C + 1}, 1)
+        end
+    end.
+
+boundary({R,C}, Last) =>
+    (R == 0; C == 0; R == Last; C == Last).
+
+simplify(Graph, Size) =>
+    Last = Size - 1,
+    Pending = [V : V in Graph.keys(), not boundary(V, Last)],
+    contract(Pending, Graph, Last),
+    Seen = new_map(),
+    foreach (V in Graph.keys(), not Seen.has_key(V))
+        collect_component([V], Graph, Seen, [], Component),
+        Ports = [P : P in Component, boundary(P, Last)],
+        if Ports.length < 2 then
+            foreach (P in Component)
+                Graph.del(P)
+            end
+        end
+    end.
+
+% Interior dead ends are useless; replace interior degree-two paths by shortcuts.
+contract([], _, _) => true.
+contract([V | Rest], Graph, Last) =>
+    if Graph.has_key(V), not boundary(V, Last),
+       Adjacent = Graph.get(V).to_list(), Adjacent.length <= 2 then
+        Graph.del(V),
+        foreach (Edge in Adjacent)
+            NeighborMap = Graph.get(Edge[1]),
+            NeighborMap.del(V)
+        end,
+        if Adjacent = [First, Second] then
+            add_edge(Graph, First[1], Second[1], First[2] + Second[2])
+        end,
+        Next = [Edge[1] : Edge in Adjacent] ++ Rest
+    else
+        Next = Rest
+    end,
+    contract(Next, Graph, Last).
+
+collect_component([], _, _, Acc, Component) => Component = Acc.
+collect_component([V | Rest], Graph, Seen, Acc, Component) =>
+    if Seen.has_key(V) then
+        collect_component(Rest, Graph, Seen, Acc, Component)
+    else
+        Seen.put(V, true),
+        Neighbors = Graph.get(V).keys(),
+        collect_component(Neighbors ++ Rest, Graph, Seen, [V | Acc], Component)
+    end.
+
+shortest(Queue, Graph, Distances, GoalColumn, Steps) =>
+    if Queue.heap_is_empty() then
+        Steps = no_path
+    else
+        {Cost, Cell} = Queue.heap_pop(),
+        if Cell[2] == GoalColumn then
+            Steps = Cost
+        else
+            if Cost == Distances.get(Cell) then
+                foreach (Edge in Graph.get(Cell).to_list())
+                        Other = Edge[1],
+                    Weight = Edge[2],
+                    NewCost = Cost + Weight,
+                    if NewCost < Distances.get(Other, NewCost + 1) then
+                        Distances.put(Other, NewCost),
+                        Queue.heap_push({NewCost, Other})
+                    end
+                end
+            end,
+            shortest(Queue, Graph, Distances, GoalColumn, Steps)
+        end
+    end.

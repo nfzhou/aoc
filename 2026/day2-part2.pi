@@ -1,0 +1,23 @@
+main =>
+    Colors = "roygbv",
+    Counts = new_map([Color=0 : Color in Colors]),
+    tally(read_line(), Counts),
+    Total = 0,
+    % The greedy route uses each color in one batch, starting at red
+    % and checking the others in order of decreasing distance from red.
+    foreach (Index in [0, 5, 4, 3, 2, 1])
+        Count = Counts.get(Colors[Index + 1]),
+        if Count > 0 then
+            Current = Total mod 6,
+            FirstMove = 1 + ((Index - Current + 5) mod 6),
+            Total := Total + FirstMove + 6 * (Count - 1)
+        end
+    end,
+    println(Total).
+
+tally(end_of_file, _) => true.
+tally(Line, Counts) =>
+    foreach (Color in Line, Color != ' ', Color != '\t', Color != '\r')
+        Counts.put(Color, Counts.get(Color) + 1)
+    end,
+    tally(read_line(), Counts).

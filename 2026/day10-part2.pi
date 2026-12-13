@@ -1,0 +1,99 @@
+import planner, util.
+
+main =>
+    read_regions(read_line(), [], 1, Product),
+    println(Product).
+
+read_regions(end_of_file, Rows, Acc, Product) =>
+    finish_region(Rows, Acc, Product).
+read_regions(Line, Rows, Acc, Product) =>
+    Text = strip(Line),
+    if Text == [] then
+        finish_region(Rows, Acc, Next),
+        read_regions(read_line(), [], Next, Product)
+    else
+        read_regions(read_line(), [to_array(Text) | Rows], Acc, Product)
+    end.
+
+finish_region([], Acc, Product) => Product = Acc.
+finish_region(Rows, Acc, Product) =>
+    region_cost(to_array(reverse(Rows)), Cost),
+    Product = Acc * Cost.
+
+region_cost(Grid, Cost) =>
+    Height = Grid.length,
+    Width = Grid[1].length,
+    Stride = Width + 2,
+    Open = new_array((Height + 2) * Stride),
+    bind_vars(Open, false),
+    Robots = [],
+    Shelters = [],
+    foreach (R in 1..Height, C in 1..Width)
+        Row = Grid[R],
+        Tile = Row[C],
+        if Tile != '#' then
+            Cell = R * Stride + C + 1,
+            Open[Cell] := true,
+            if Tile == '@' then
+                Robots := [Cell | Robots]
+            elseif Tile == 'S' then
+                Shelters := [Cell | Shelters]
+            end
+        end
+    end,
+    Start = reverse(Robots),
+    Goal = reverse(Shelters),
+    Goal.length == Start.length,
+    Directions = [-Stride,-1,1,Stride],
+    Distance = new_array(Open.length),
+    bind_vars(Distance, -1),
+    foreach (Cell in Goal)
+        Distance[Cell] := 0
+    end,
+    fill_distances(Goal, 1, Directions, Open, Distance),
+    foreach (Cell in Start)
+        Distance[Cell] >= 0
+    end,
+    Context = get_global_map(),
+    Context.put(board, {Goal, Directions, Open, Distance}),
+    initialize_table,
+    best_plan(Start, _, Cost).
+
+final(State) =>
+    {Goal, _, _, _} = get_global_map().get(board),
+    State == Goal.
+
+action(State, Next, Delta, Cost) ?=>
+    {_, Directions, Open, _} = get_global_map().get(board),
+    member(Delta, Directions),
+    Ordered = cond(Delta < 0, State, reverse(State)),
+    broadcast(Ordered, Delta, Open, [], Moved),
+    Next = sort(Moved),
+    Next != State,
+    Cost = 1.
+
+heuristic(State) = Bound =>
+    {_, _, _, Distance} = get_global_map().get(board),
+    Bound = max([0 | [Distance[Cell] : Cell in State]]).
+
+fill_distances([], _, _, _, _) => true.
+fill_distances(Frontier, Depth, Directions, Open, Distance) =>
+    Next = [],
+    foreach (Cell in Frontier, Delta in Directions)
+        Neighbor = Cell + Delta,
+        if Open[Neighbor] == true, Distance[Neighbor] == -1 then
+            Distance[Neighbor] := Depth,
+            Next := [Neighbor | Next]
+        end
+    end,
+    fill_distances(Next, Depth + 1, Directions, Open, Distance).
+
+broadcast([], _, _, Moved, Result) => Result = Moved.
+broadcast([Cell | Rest], Delta, Open, Moved, Result) =>
+    Target = Cell + Delta,
+    if Open[Target] == true, not member(Target, Moved) then
+        Next = [Target | Moved]
+    else
+        Next = [Cell | Moved]
+    end,
+    broadcast(Rest, Delta, Open, Next, Result).

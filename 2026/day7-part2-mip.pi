@@ -1,0 +1,99 @@
+import mip.
+
+main =>
+    read_rules(read_line(), [], Rules),
+    extreme(Rules, first, min, MinX),
+    extreme(Rules, first, max, MaxX),
+    extreme(Rules, second, min, MinY),
+    extreme(Rules, second, max, MaxY),
+    if abs(MaxX - MinX) < 0.000001, abs(MaxY - MinY) < 0.000001 then
+        printf("%.10g,%.10g\n", MinX * 1.0, MinY * 1.0)
+    else
+        println("The model does not uniquely determine X.")
+    end.
+
+extreme(Rules, Axis, Direction, Result) =>
+    Points = new_map(),
+    point("X", Points, X, Y),
+    foreach (Entry in Rules)
+        {Name, Rule} = Entry,
+        point(Name, Points, PX, PY),
+        constrain(Rule, Points, PX, PY)
+    end,
+    Target = cond(Axis == first, X, Y),
+    Vars = [V : Entry in Points.to_list(), V in [Entry[2,1], Entry[2,2]]],
+    if Direction == min then
+        solve([$min(Target)], Vars)
+    else
+        solve([$max(Target)], Vars)
+    end,
+    Result = Target.
+
+point(Name, Points, X, Y) =>
+    if Points.has_key(Name) then
+        {X, Y} = Points.get(Name)
+    else
+        [X, Y] :: -1.0e9..1.0e9,
+        Points.put(Name, {X, Y})
+    end.
+
+constrain(at(A, B), _, X, Y) =>
+    X #= A, Y #= B.
+constrain(offset(Base, DX, DY), Points, X, Y) =>
+    point(Base, Points, BX, BY),
+    X #= BX + DX, Y #= BY + DY.
+constrain(between(A, B), Points, X, Y) =>
+    point(A, Points, AX, AY),
+    point(B, Points, BX, BY),
+    2 * X #= AX + BX, 2 * Y #= AY + BY.
+
+read_rules(end_of_file, Acc, Rules) => Rules = Acc.
+read_rules(Line, Acc, Rules) =>
+    normalize_spaces(Line, Text),
+    if append(Name, [' ', 'i', 's', ' ' | Description], Text) then
+        parse_rule(Description, Rule),
+        Next = [{Name, Rule} | Acc]
+    else
+        Next = Acc
+    end,
+    read_rules(read_line(), Next, Rules).
+
+normalize_spaces(Line, Text) =>
+    Reversed = [],
+    PendingSpace = false,
+    foreach (Char in Line)
+        if member(Char, [' ', '\t', '\r']) then
+            if Reversed != [] then
+                PendingSpace := true
+            end
+        else
+            if PendingSpace == true then
+                Reversed := [Char, ' ' | Reversed]
+            else
+                Reversed := [Char | Reversed]
+            end,
+            PendingSpace := false
+        end
+    end,
+    Text = reverse(Reversed).
+
+parse_rule(['a', 't', ' ' | Coordinates], Rule) =>
+    parse_pair(Coordinates, X, Y),
+    Rule = $at(X, Y).
+parse_rule(['b', 'e', 't', 'w', 'e', 'e', 'n', ' ' | Names], Rule) =>
+    append(A, [' ', 'a', 'n', 'd', ' ' | B], Names),
+    Rule = $between(A, B).
+parse_rule(Text, Rule) =>
+    append(Coordinates, [' ', 'f', 'r', 'o', 'm', ' ' | Base], Text),
+    parse_pair(Coordinates, DX, DY),
+    Rule = $offset(Base, DX, DY).
+
+parse_pair(Text, X, Y) =>
+    Compact = [Char : Char in Text, Char != ' '],
+    append(Left, [',' | Right], Compact),
+    parse_int(Left, X),
+    parse_int(Right, Y).
+
+parse_int(['+' | Digits], N) => N = to_integer(Digits).
+parse_int(Digits, N) => N = to_integer(Digits).
+

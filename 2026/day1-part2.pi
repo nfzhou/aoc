@@ -1,0 +1,15 @@
+main =>
+    Counts = new_map(),
+    tally(read_line(), Counts),
+    Ranked = sort([{Entry[2], Entry[1]} : Entry in Counts.to_list()]),
+    [First, Second, Third | _] = Ranked,
+    println(First[2] * Second[2] * Third[2]).
+
+tally(end_of_file, _) => true.
+tally(Line, Counts) =>
+    Digits = [C : C in Line, C != ' ', C != '\t', C != '\r'],
+    if Digits != [] then
+        Id = to_integer(Digits),
+        Counts.put(Id, Counts.get(Id, 0) + 1)
+    end,
+    tally(read_line(), Counts).

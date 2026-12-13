@@ -1,0 +1,35 @@
+main =>
+    Grid = to_array(read_rows(read_line())),
+    Height = Grid.length,
+    Trees = to_array([
+        {Row, Col} : Row in 1..Height, Col in 1..Grid[Row].length,
+        has_tree(Grid[Row], Col)
+    ]),
+    Count = 0,
+    foreach (I in 1..Trees.length)
+        {Row, Col} = Trees[I],
+        % Use the topmost, then leftmost corner and its rightward edge.
+        foreach (J in (I + 1)..Trees.length)
+            {OtherRow, OtherCol} = Trees[J],
+            Down = OtherRow - Row,
+            Right = OtherCol - Col,
+            if Right > 0, OtherRow + Right <= Height, Col - Down >= 1 then
+                % Rotate (Down, Right) into (Right, -Down).
+                if has_tree(Grid[Row + Right], Col - Down),
+                   has_tree(Grid[OtherRow + Right], OtherCol - Down) then
+                    Count := Count + 1
+                end
+            end
+        end
+    end,
+    println(Count).
+
+has_tree(Row, Col) =>
+    Col <= Row.length,
+    Row[Col] == '#'.
+
+read_rows(end_of_file) = [].
+read_rows(Line) = Rows =>
+    Row = [Cell : Cell in Line, Cell != '\r'],
+    Rest = read_rows(read_line()),
+    Rows = cond(Row == [], Rest, [to_array(Row) | Rest]).

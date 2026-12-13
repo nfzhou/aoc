@@ -1,0 +1,87 @@
+main =>
+    solve({47, 30}, {29, 59}, {56, 35}, 2026).
+
+main(["example"]) =>
+    solve({11, 20}, {10, 22}, {12, 20}, 7).
+
+solve(P1, P2, P3, Target) =>
+    Neighbors = new_map(),
+    read_wires(read_line(), Neighbors),
+    Corners = [Entry[1] : Entry in Neighbors.to_list(), Entry[2].length == 2],
+    [Origin | OtherCorners] = Corners,
+    distances(Origin, Neighbors, FromOrigin),
+    % The nearer corners are adjacent to Origin. Either defines an axis.
+    [Axis | _] = sort([ {FromOrigin.get(Id), Id} : Id in OtherCorners]),
+    {Side, AxisId} = Axis,
+    distances(AxisId, Neighbors, FromAxis),
+    grid_position(1, Side, FromOrigin, FromAxis, A),
+    grid_position(2, Side, FromOrigin, FromAxis, B),
+    grid_position(3, Side, FromOrigin, FromAxis, C),
+    grid_position(Target, Side, FromOrigin, FromAxis, T),
+    project(A, B, C, T, P1, P2, P3, X, Y),
+    printf("%d,%d\n", X, Y).
+
+distances(Start, Neighbors, Distances) =>
+    Distances = new_map([Start=0]),
+    visit_layer([Start], 1, Neighbors, Distances).
+
+visit_layer([], _, _, _) => true.
+visit_layer(Frontier, Depth, Neighbors, Distances) =>
+    Next = [],
+    foreach (Id in Frontier, Other in Neighbors.get(Id))
+        if Distances.get(Other, -1) == -1 then
+            Distances.put(Other, Depth),
+            Next := [Other | Next]
+        end
+    end,
+    visit_layer(Next, Depth + 1, Neighbors, Distances).
+
+grid_position(Id, Side, FromOrigin, FromAxis, Position) =>
+    D0 = FromOrigin.get(Id),
+    D1 = FromAxis.get(Id),
+    % The two distances are X+Y and Side-X+Y.
+    X = (D0 - D1 + Side) div 2,
+    Position = {X, D0 - X}.
+
+project({AX, AY}, {BX, BY}, {CX, CY}, {TX, TY},
+        {X1, Y1}, {X2, Y2}, {X3, Y3}, X, Y) =>
+    UX = BX - AX, UY = BY - AY,
+    VX = CX - AX, VY = CY - AY,
+    DX = TX - AX, DY = TY - AY,
+    % Solve T-A = p*(B-A) + q*(C-A) with a common denominator.
+    Den = UX * VY - UY * VX,
+    P = DX * VY - DY * VX,
+    Q = UX * DY - UY * DX,
+    X = X1 + (P * (X2 - X1) + Q * (X3 - X1)) div Den,
+    Y = Y1 + (P * (Y2 - Y1) + Q * (Y3 - Y1)) div Den.
+
+read_wires(end_of_file, _) => true.
+read_wires(Line, Neighbors) =>
+    Digits = [C : C in Line, C != ' ', C != '\t', C != '\r'],
+    if Digits != [] then
+        append(Source, ['-' | Targets], Digits),
+        Id = to_integer(Source),
+        add_wires(Targets, Id, Neighbors)
+    end,
+    read_wires(read_line(), Neighbors).
+
+add_wires([], _, _) => true.
+add_wires(Text, Id, Neighbors) =>
+    if append(First, [',' | Rest], Text) then
+        Target = First,
+        Remaining = Rest
+    else
+        Target = Text,
+        Remaining = []
+    end,
+    Other = to_integer(Target),
+    add_neighbor(Neighbors, Id, Other),
+    add_neighbor(Neighbors, Other, Id),
+    add_wires(Remaining, Id, Neighbors).
+
+add_neighbor(Neighbors, Id, Other) =>
+    Adjacent = Neighbors.get(Id, []),
+    if not member(Other, Adjacent) then
+        Neighbors.put(Id, [Other | Adjacent])
+    end.
+

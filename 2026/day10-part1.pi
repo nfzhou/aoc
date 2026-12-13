@@ -1,0 +1,77 @@
+import sat, util.
+
+main =>
+    read_regions(read_line(), [], 1, Product),
+    println(Product).
+
+read_regions(end_of_file, Rows, Acc, Product) =>
+    finish_region(Rows, Acc, Product).
+read_regions(Line, Rows, Acc, Product) =>
+    Text = strip(Line),
+    if Text == [] then
+        finish_region(Rows, Acc, Next),
+        read_regions(read_line(), [], Next, Product)
+    else
+        read_regions(read_line(), [to_array(Text) | Rows], Acc, Product)
+    end.
+
+finish_region([], Acc, Product) => Product = Acc.
+finish_region(Rows, Acc, Product) =>
+    region_cost(to_array(reverse(Rows)), Cost),
+    Product = Acc * Cost.
+
+region_cost(Grid, Cost) =>
+    Cells = new_map(),
+    Robots = [],
+    Shelters = [],
+    foreach (R in 1..Grid.length)
+        Row = Grid[R],
+        foreach (C in 1..Row.length)
+            Tile = Row[C],
+            if Tile != '#' then
+                Cell = {R,C},
+                Cells.put(Cell, true),
+                if Tile == '@' then
+                    Robots := [Cell | Robots]
+                elseif Tile == 'S' then
+                    Shelters := [Cell | Shelters]
+                end
+            end
+        end
+    end,
+    Choices = [],
+    foreach (Robot in Robots)
+        Distances = new_map([Robot=0]),
+        visit_layer([Robot], 1, Cells, Distances),
+        Reachable = [{Robot,Shelter,Distances.get(Shelter),_} :
+                     Shelter in Shelters, Distances.has_key(Shelter)],
+        Choices := Reachable ++ Choices
+    end,
+    assign_shelters(Robots, Shelters, Choices, Cost).
+
+assign_shelters([], _, _, Cost) => Cost = 0.
+assign_shelters(Robots, Shelters, Choices, Cost) =>
+    Vars = [Choice[4] : Choice in Choices],
+    Vars :: 0..1,
+    foreach (Robot in Robots)
+        sum([Choice[4] : Choice in Choices, Choice[1] == Robot]) #= 1
+    end,
+    foreach (Shelter in Shelters)
+        sum([Choice[4] : Choice in Choices, Choice[2] == Shelter]) #=< 1
+    end,
+    Cost #= sum([Choice[3] * Choice[4] : Choice in Choices]),
+    solve([$min(Cost)], Vars).
+
+visit_layer([], _, _, _) => true.
+visit_layer(Frontier, Depth, Cells, Distances) =>
+    Next = [],
+    foreach (Cell in Frontier)
+        {R,C} = Cell,
+        foreach (Neighbor in [{R-1,C},{R+1,C},{R,C-1},{R,C+1}])
+            if Cells.has_key(Neighbor), not Distances.has_key(Neighbor) then
+                Distances.put(Neighbor, Depth),
+                Next := [Neighbor | Next]
+            end
+        end
+    end,
+    visit_layer(Next, Depth + 1, Cells, Distances).

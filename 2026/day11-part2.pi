@@ -1,0 +1,69 @@
+import util.
+
+main =>
+    read_program(read_line(), [], Program),
+    reverse_execute(Program, [{2026, 2026}], Locations),
+    println(sum([Hi - Lo + 1 : {Lo, Hi} in Locations])).
+
+read_program(end_of_file, Program, Result) => Result = Program.
+read_program(Line, Program, Result) =>
+    Tokens = split(Line),
+    if Tokens == [] then
+        Next = Program
+    else
+        ["acc", "=" | Instruction] = Tokens,
+        parse_instruction(Instruction, Operation),
+        Next = [Operation | Program]
+    end,
+    read_program(read_line(), Next, Result).
+
+parse_instruction(["acc", "+", Text | Guard], Operation) =>
+    parse_condition(Guard, Condition),
+    Operation = {1, to_integer(Text), Condition}.
+parse_instruction([Text, "-", "acc" | Guard], Operation) =>
+    parse_condition(Guard, Condition),
+    Operation = {-1, to_integer(Text), Condition}.
+
+parse_condition([], Condition) => Condition = always.
+parse_condition(["if", "acc", "<", Text], Condition) =>
+    Condition = {less, to_integer(Text)}.
+parse_condition(["if", "acc", ">", Text], Condition) =>
+    Condition = {greater, to_integer(Text)}.
+
+% Intersect with the inputs for which the guard has the requested truth value.
+clip(always, true, Lo, Hi, A, B) => A = Lo, B = Hi.
+clip({less, Limit}, true, Lo, Hi, A, B) =>
+    A = Lo, B = min(Hi, Limit - 1).
+clip({less, Limit}, false, Lo, Hi, A, B) =>
+    A = max(Lo, Limit), B = Hi.
+clip({greater, Limit}, true, Lo, Hi, A, B) =>
+    A = max(Lo, Limit + 1), B = Hi.
+clip({greater, Limit}, false, Lo, Hi, A, B) =>
+    A = Lo, B = min(Hi, Limit).
+clip(always, false, _, _, _, _) => fail.
+
+reverse_execute([], Intervals, Locations) => Locations = Intervals.
+reverse_execute(_, [], Locations) => Locations = [].
+reverse_execute([{Sign, Offset, Condition} | Rest], Intervals, Locations) =>
+    Previous = [],
+    foreach (Interval in Intervals)
+        {Lo, Hi} = Interval,
+        First = Sign * (Lo - Offset),
+        Last = Sign * (Hi - Offset),
+        if clip(Condition, true, min(First, Last), max(First, Last), A, B),
+           A <= B then
+            Previous := [{A, B} | Previous]
+        end,
+        if clip(Condition, false, Lo, Hi, C, D), C <= D then
+            Previous := [{C, D} | Previous]
+        end
+    end,
+    merge_intervals(sort(Previous), [], Merged),
+    reverse_execute(Rest, Merged, Locations).
+
+merge_intervals([], Acc, Result) => Result = reverse(Acc).
+merge_intervals([{Lo, Hi} | Rest], [{Start, End} | Earlier], Result),
+        Lo <= End + 1 =>
+    merge_intervals(Rest, [{Start, max(End, Hi)} | Earlier], Result).
+merge_intervals([Interval | Rest], Acc, Result) =>
+    merge_intervals(Rest, [Interval | Acc], Result).

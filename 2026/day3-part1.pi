@@ -1,0 +1,31 @@
+main =>
+    Grid = to_array(read_rows(read_line())),
+    TreeColumns = to_array([
+        [Col : Col in 1..Row.length, Row[Col] == '#']
+        : Row in Grid
+    ]),
+    Height = Grid.length,
+    Count = 0,
+    foreach (Top in 1..Height)
+        TopTrees = TreeColumns[Top],
+        foreach (LeftIndex in 1..TopTrees.length)
+            Left = TopTrees[LeftIndex],
+            foreach (RightIndex in (LeftIndex + 1)..TopTrees.length)
+                Right = TopTrees[RightIndex],
+                Bottom = Top + Right - Left,
+                if Bottom <= Height then
+                    BottomRow = Grid[Bottom],
+                    if Right <= BottomRow.length, BottomRow[Left] == '#', BottomRow[Right] == '#' then
+                        Count := Count + 1
+                    end
+                end
+            end
+        end
+    end,
+    println(Count).
+
+read_rows(end_of_file) = [].
+read_rows(Line) = Rows =>
+    Row = [Cell : Cell in Line, Cell != '\r'],
+    Rest = read_rows(read_line()),
+    Rows = cond(Row == [], Rest, [to_array(Row) | Rest]).

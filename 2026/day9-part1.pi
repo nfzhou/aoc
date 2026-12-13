@@ -1,0 +1,75 @@
+import util.
+
+main =>
+    read_rows(read_line(), [], Rows),
+    Grid = to_array(Rows),
+    Height = Grid.length,
+    Width = Rows[1].length,
+    Domains = new_array(Height + 2, Width + 2),
+    foreach (R in 1..(Height + 2), C in 1..(Width + 2))
+        Domains[R,C] = [0b0000]
+    end,
+    foreach (R in 1..Height)
+        Row = Grid[R],
+        foreach (C in 1..Width)
+            tile_domain(Row[C], Domain),
+            Domains[R + 1,C + 1] := Domain
+        end
+    end,
+    Directions = [{-1,0,0b0001,0b0100}, {0,1,0b0010,0b1000},
+                  {1,0,0b0100,0b0001}, {0,-1,0b1000,0b0010}],
+    propagate(Domains, Height, Width, Directions),
+    Total = 0,
+    foreach (R in 1..Height, C in 1..Width)
+        if Domains[R + 1,C + 1] = [Shape] then
+            print_cost(Shape, Cost),
+            Total := Total + Cost * (R + 1000 * (C - 1))
+        end
+    end,
+    println(Total).
+
+% Mask bits from left to right: left, down, right, up.
+tile_domain('.', Domain) => Domain = [0b0101,0b1010,0b0110,0b1100,0b0011,0b1001].
+tile_domain('#', Domain) => Domain = [0b0000].
+tile_domain('|', Domain) => Domain = [0b0101].
+tile_domain('-', Domain) => Domain = [0b1010].
+tile_domain('F', Domain) => Domain = [0b0110].
+tile_domain('7', Domain) => Domain = [0b1100].
+tile_domain('L', Domain) => Domain = [0b0011].
+tile_domain('J', Domain) => Domain = [0b1001].
+
+print_cost(0b0000, Cost) => Cost = 0.
+print_cost(0b0101, Cost) => Cost = 2.
+print_cost(0b1010, Cost) => Cost = 3.
+print_cost(0b0110, Cost) => Cost = 5.
+print_cost(0b1100, Cost) => Cost = 7.
+print_cost(0b0011, Cost) => Cost = 11.
+print_cost(0b1001, Cost) => Cost = 13.
+
+propagate(Domains, Height, Width, Directions) =>
+    Changed = false,
+    foreach (R in 2..(Height + 1), C in 2..(Width + 1))
+        Original = Domains[R,C],
+        Allowed = Original,
+        foreach (Direction in Directions)
+            {DR, DC, Bit, Opposite} = Direction,
+            Neighbor = Domains[R + DR,C + DC],
+            Possible = [((Shape div Opposite) mod 2) : Shape in Neighbor],
+            Allowed := [Shape : Shape in Allowed,
+                                member((Shape div Bit) mod 2, Possible)]
+        end,
+        if Allowed != Original then
+            Allowed != [],
+            Domains[R,C] := Allowed,
+            Changed := true
+        end
+    end,
+    if Changed == true then
+        propagate(Domains, Height, Width, Directions)
+    end.
+
+read_rows(end_of_file, Reversed, Rows) => Rows = reverse(Reversed).
+read_rows(Line, Reversed, Rows) =>
+    Text = strip(Line),
+    Next = cond(Text == [], Reversed, [to_array(Text) | Reversed]),
+    read_rows(read_line(), Next, Rows).

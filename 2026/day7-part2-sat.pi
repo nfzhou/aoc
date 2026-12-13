@@ -1,0 +1,96 @@
+import sat.
+
+main =>
+    read_rules(read_line(), [], Rules),
+    Scale = 16,
+    if model(Rules, Scale, X, Y) then
+        Answers = solve_all($[limit(2)], {X, Y}),
+        print_answer(Answers, Scale)
+    else
+        print_answer([], Scale)
+    end.
+
+print_answer([], _) =>
+    println("The bounded integer model has no solution.").
+print_answer([{X, Y}], Scale) =>
+    printf("%.10g,%.10g\n", X / Scale, Y / Scale).
+print_answer(_, _) =>
+    println("The bounded integer model does not uniquely determine X.").
+
+model(Rules, Scale, X, Y) =>
+    Points = new_map(),
+    point("X", Points, X, Y),
+    foreach (Entry in Rules)
+        {Name, Rule} = Entry,
+        point(Name, Points, PX, PY),
+        constrain(Rule, Points, Scale, PX, PY)
+    end.
+
+point(Name, Points, X, Y) =>
+    if Points.has_key(Name) then
+        {X, Y} = Points.get(Name)
+    else
+        [X, Y] :: -1048576..1048575,
+        Points.put(Name, {X, Y})
+    end.
+
+constrain(at(A, B), _, Scale, X, Y) =>
+    X #= Scale * A, Y #= Scale * B.
+constrain(offset(Base, DX, DY), Points, Scale, X, Y) =>
+    point(Base, Points, BX, BY),
+    X #= BX + Scale * DX, Y #= BY + Scale * DY.
+constrain(between(A, B), Points, _, X, Y) =>
+    point(A, Points, AX, AY),
+    point(B, Points, BX, BY),
+    2 * X #= AX + BX, 2 * Y #= AY + BY.
+
+read_rules(end_of_file, Acc, Rules) => Rules = Acc.
+read_rules(Line, Acc, Rules) =>
+    normalize_spaces(Line, Text),
+    if append(Name, [' ', 'i', 's', ' ' | Description], Text) then
+        parse_rule(Description, Rule),
+        Next = [{Name, Rule} | Acc]
+    else
+        Next = Acc
+    end,
+    read_rules(read_line(), Next, Rules).
+
+normalize_spaces(Line, Text) =>
+    Reversed = [],
+    PendingSpace = false,
+    foreach (Char in Line)
+        if member(Char, [' ', '\t', '\r']) then
+            if Reversed != [] then
+                PendingSpace := true
+            end
+        else
+            if PendingSpace == true then
+                Reversed := [Char, ' ' | Reversed]
+            else
+                Reversed := [Char | Reversed]
+            end,
+            PendingSpace := false
+        end
+    end,
+    Text = reverse(Reversed).
+
+parse_rule(['a', 't', ' ' | Coordinates], Rule) =>
+    parse_pair(Coordinates, X, Y),
+    Rule = $at(X, Y).
+parse_rule(['b', 'e', 't', 'w', 'e', 'e', 'n', ' ' | Names], Rule) =>
+    append(A, [' ', 'a', 'n', 'd', ' ' | B], Names),
+    Rule = $between(A, B).
+parse_rule(Text, Rule) =>
+    append(Coordinates, [' ', 'f', 'r', 'o', 'm', ' ' | Base], Text),
+    parse_pair(Coordinates, DX, DY),
+    Rule = $offset(Base, DX, DY).
+
+parse_pair(Text, X, Y) =>
+    Compact = [Char : Char in Text, Char != ' '],
+    append(Left, [',' | Right], Compact),
+    parse_int(Left, X),
+    parse_int(Right, Y).
+
+parse_int(['+' | Digits], N) => N = to_integer(Digits).
+parse_int(Digits, N) => N = to_integer(Digits).
+

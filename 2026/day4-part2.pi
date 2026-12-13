@@ -1,0 +1,33 @@
+main =>
+    Known = read_known(read_line(), 0, []),
+    minimum_period(Known, 1, Cost),
+    println(Cost).
+
+read_known(end_of_file, _, Known) = Known.
+read_known(Line, Offset, Previous) = Result =>
+    Position = Offset,
+    Known = Previous,
+    foreach (Color in Line, Color != '\r', Color != ' ', Color != '\t')
+        if Color != '?' then
+            Known := [{Position, Color} | Known]
+        end,
+        Position := Position + 1
+    end,
+    Result = read_known(read_line(), Position, Known).
+
+minimum_period(Known, Period, Cost) =>
+    if fits_period(Known, Period) then
+        Cost = Period
+    else
+        NextPeriod = Period + 1,
+        minimum_period(Known, NextPeriod, Cost)
+    end.
+
+fits_period(Known, Period) =>
+    Slots = new_map(),
+    foreach (Entry in Known)
+        {Position, Color} = Entry,
+        Slot = Position mod Period,
+        Slots.get(Slot, Color) == Color,
+        Slots.put(Slot, Color)
+    end.

@@ -1,0 +1,15 @@
+main =>
+    ColorIndex = new_map([r=0, o=1, y=2, g=3, b=4, v=5]),
+    println(travel(read_line(), ColorIndex, 0, 0)).
+
+travel(end_of_file, _, _, Distance) = Distance.
+travel(Line, ColorIndex, StartColor, StartDistance) = Distance =>
+    Current = StartColor,
+    Total = StartDistance,
+    foreach (Color in Line, Color != ' ', Color != '\t', Color != '\r')
+        Next = ColorIndex.get(Color),
+        % A forward move must be between 1 and 6, inclusive.
+        Total := Total + 1 + ((Next - Current + 5) mod 6),
+        Current := Next
+    end,
+    Distance = travel(read_line(), ColorIndex, Current, Total).

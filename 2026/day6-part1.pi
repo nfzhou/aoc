@@ -1,0 +1,54 @@
+main =>
+    Neighbors = new_map(),
+    read_wires(read_line(), Neighbors),
+    find_center(Neighbors, Center),
+    println(Center).
+
+read_wires(end_of_file, _) => true.
+read_wires(Line, Neighbors) =>
+    Digits = [C : C in Line, C != ' ', C != '\t', C != '\r'],
+    if Digits != [] then
+        append(Source, ['-' | Targets], Digits),
+        Id = to_integer(Source),
+        add_wires(Targets, Id, Neighbors)
+    end,
+    read_wires(read_line(), Neighbors).
+
+add_wires([], _, _) => true.
+add_wires(Text, Id, Neighbors) =>
+    if append(First, [',' | Rest], Text) then
+        Target = First,
+        Remaining = Rest
+    else
+        Target = Text,
+        Remaining = []
+    end,
+    Other = to_integer(Target),
+    add_neighbor(Neighbors, Id, Other),
+    add_neighbor(Neighbors, Other, Id),
+    add_wires(Remaining, Id, Neighbors).
+
+add_neighbor(Neighbors, Id, Other) =>
+    Adjacent = Neighbors.get(Id, []),
+    if not member(Other, Adjacent) then
+        Neighbors.put(Id, [Other | Adjacent])
+    end.
+
+find_center(Neighbors, Center) =>
+    Boundary = [Entry[1] : Entry in Neighbors.to_list(), Entry[2].length < 4],
+    Seen = new_map([Id=true : Id in Boundary]),
+    inward(Boundary, Neighbors, Seen, Center).
+
+inward(Frontier, Neighbors, Seen, Center) =>
+    Next = [],
+    foreach (Id in Frontier, Other in Neighbors.get(Id))
+        if Seen.get(Other, false) == false then
+            Seen.put(Other, true),
+            Next := [Other | Next]
+        end
+    end,
+    if Next == [] then
+        Frontier = [Center]
+    else
+        inward(Next, Neighbors, Seen, Center)
+    end.

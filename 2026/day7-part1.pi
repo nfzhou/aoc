@@ -1,0 +1,54 @@
+main =>
+    Rules = new_map(),
+    read_rules(read_line(), Rules),
+    locate("SHOVEL", Rules, new_map(), X, Y),
+    printf("%d,%d\n", X, Y).
+
+read_rules(end_of_file, _) => true.
+read_rules(Line, Rules) =>
+    Text = [C : C in Line, C != '\r'],
+    if append(Name, [' ', 'i', 's', ' ' | Description], Text) then
+        parse_rule(Description, Rule),
+        Rules.put(Name, Rule)
+    end,
+    read_rules(read_line(), Rules).
+
+parse_rule(['a', 't', ' ' | Coordinates], Rule) =>
+    parse_pair(Coordinates, X, Y),
+    Rule = $at(X, Y).
+parse_rule(['b', 'e', 't', 'w', 'e', 'e', 'n', ' ' | Names], Rule) =>
+    append(A, [' ', 'a', 'n', 'd', ' ' | B], Names),
+    Rule = $between(A, B).
+parse_rule(Text, Rule) =>
+    append(Coordinates, [' ', 'f', 'r', 'o', 'm', ' ' | Base], Text),
+    parse_pair(Coordinates, DX, DY),
+    Rule = $offset(Base, DX, DY).
+
+parse_pair(Text, X, Y) =>
+    append(Left, [',' | Right], Text),
+    parse_int(Left, X),
+    parse_int(Right, Y).
+
+parse_int(['+' | Digits], N) => N = to_integer(Digits).
+parse_int(Digits, N) => N = to_integer(Digits).
+
+locate(Name, Rules, Cache, X, Y) =>
+    if Cache.has_key(Name) then
+        {X, Y} = Cache.get(Name)
+    else
+        resolve(Rules.get(Name), Rules, Cache, X, Y),
+        Cache.put(Name, {X, Y})
+    end.
+
+resolve(at(X, Y), _, _, ResultX, ResultY) =>
+    ResultX = X,
+    ResultY = Y.
+resolve(offset(Base, DX, DY), Rules, Cache, X, Y) =>
+    locate(Base, Rules, Cache, BX, BY),
+    X = BX + DX,
+    Y = BY + DY.
+resolve(between(A, B), Rules, Cache, X, Y) =>
+    locate(A, Rules, Cache, AX, AY),
+    locate(B, Rules, Cache, BX, BY),
+    X = (AX + BX) div 2,
+    Y = (AY + BY) div 2.

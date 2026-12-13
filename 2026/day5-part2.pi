@@ -1,0 +1,78 @@
+main =>
+    read_buttons(read_line(), [], Buttons),
+    Seen = new_map([0=true]),
+    explore([0], Buttons, Seen, 0, Sum),
+    println(Sum).
+
+read_buttons(end_of_file, Buttons, Result) => Result = Buttons.
+read_buttons(Line, Previous, Result) =>
+    read_line_buttons(Line, [], Previous, Buttons),
+    read_buttons(read_line(), Buttons, Result).
+
+read_line_buttons([], _, Buttons, Result) => Result = Buttons.
+read_line_buttons(['[' | Rest], _, Buttons, Result) =>
+    read_line_buttons(Rest, [], Buttons, Result).
+read_line_buttons([']' | Rest], Reversed, Buttons, Result) =>
+    parse_button(reverse(Reversed), Button),
+    read_line_buttons(Rest, [], [Button | Buttons], Result).
+read_line_buttons([Char | Rest], Reversed, Buttons, Result) =>
+    read_line_buttons(Rest, [Char | Reversed], Buttons, Result).
+
+parse_button("oct", Button) => Button = oct.
+parse_button("bksp", Button) => Button = bksp.
+parse_button(['*' | Digits], Button) =>
+    A = to_integer(Digits),
+    Button = $mul(A).
+parse_button(['/' | Digits], Button) =>
+    A = to_integer(Digits),
+    Button = $divide(A).
+parse_button(Token, Button) =>
+    if append(From, ['-', '>' | To], Token) then
+        Button = $replace(From, To)
+    else
+        A = to_integer(Token),
+        Scale = 10 ** Token.length,
+        Button = $append_digits(A, Scale)
+    end.
+
+explore([], _, _, Sum, Result) => Result = Sum.
+explore(Frontier, Buttons, Seen, Sum, Result) =>
+    Next = [],
+    Total = Sum,
+    foreach (Value in Frontier, Button in Buttons)
+        press(Button, Value, NewValue),
+        % Overflow leaves Value unchanged, so it adds no new state.
+        if NewValue <= 9999, Seen.get(NewValue, false) == false then
+            Seen.put(NewValue, true),
+            Next := [NewValue | Next],
+            Total := Total + NewValue
+        end
+    end,
+    explore(Next, Buttons, Seen, Total, Result).
+
+press(append_digits(A, Scale), Value, Result) => Result = Value * Scale + A.
+press(mul(A), Value, Result) => Result = Value * A.
+press(divide(A), Value, Result) => Result = Value div A.
+press(bksp, Value, Result) => Result = Value div 10.
+press(oct, Value, Result) => oct_digits(Value, 1, 0, Result).
+press(replace(From, To), Value, Result) =>
+    replace_all(to_string(Value), From, To, [], Reversed),
+    Result = to_integer(reverse(Reversed)).
+
+oct_digits(0, _, Digits, Result) => Result = Digits.
+oct_digits(Value, Place, Digits, Result) =>
+    NextDigits = Digits + (Value mod 8) * Place,
+    oct_digits(Value div 8, Place * 10, NextDigits, Result).
+
+replace_all([], _, _, Reversed, Result) => Result = Reversed.
+replace_all([Digit | Rest], From, To, Reversed, Result) =>
+    if remove_prefix(From, [Digit | Rest], Suffix) then
+        replace_all(Suffix, From, To, reverse(To) ++ Reversed, Result)
+    else
+        replace_all(Rest, From, To, [Digit | Reversed], Result)
+    end.
+
+remove_prefix([], Digits, Suffix) => Suffix = Digits.
+remove_prefix([Digit | Prefix], [Digit | Digits], Suffix) =>
+    remove_prefix(Prefix, Digits, Suffix).
+remove_prefix(_, _, _) => fail.

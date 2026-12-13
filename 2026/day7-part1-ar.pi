@@ -1,0 +1,83 @@
+import util.
+main =>
+    read_rules(read_line(), [], Rules),
+    Points = new_map(),
+    point("SHOVEL", Points, Shovel),
+    Fixed = [],
+    foreach (Entry in Rules)
+        {Name, Rule} = Entry,
+        point(Name, Points, Position),
+        if Rule = $at(X, Y) then
+            Fixed := [{Position, {X, Y}} | Fixed]
+        else
+            post_relation(Rule, Points, Position)
+        end
+    end,
+    foreach (Assignment in Fixed)
+        {Position, Coordinates} = Assignment,
+        Position = Coordinates
+    end,
+    print_shovel(Shovel).
+
+point(Name, Points, Position) =>
+    if Points.has_key(Name) then
+        Position = Points.get(Name)
+    else
+        Points.put(Name, Position)
+    end.
+
+post_relation(offset(Base, DX, DY), Points, Position) =>
+    point(Base, Points, Source),
+    offset_position(Source, DX, DY, Position).
+post_relation(between(A, B), Points, Position) =>
+    point(A, Points, First),
+    point(B, Points, Second),
+    midpoint(First, Second, Position).
+
+offset_position(Source, _, _, _), var(Source), {ins(Source)} => true.
+offset_position({X, Y}, DX, DY, Position) =>
+    Position = {X + DX, Y + DY}.
+
+midpoint(A, B, _), var(A), {ins(A), ins(B)} => true.
+midpoint(A, B, _), var(B), {ins(A), ins(B)} => true.
+midpoint({AX, AY}, {BX, BY}, Position) =>
+    X = (AX + BX) / 2,
+    Y = (AY + BY) / 2,
+    Position = {X, Y}.
+
+print_shovel({X, Y}) =>
+    printf("%.15g,%.15g\n", X * 1.0, Y * 1.0).
+print_shovel(_) =>
+    println("The assignments did not propagate to SHOVEL.").
+
+read_rules(end_of_file, Acc, Rules) => Rules = Acc.
+read_rules(Line, Acc, Rules) =>
+    Text = strip(Line),
+    if append(Name, [' ', 'i', 's', ' ' | Description], Text) then
+        parse_rule(Description, Rule),
+        Next = [{Name, Rule} | Acc]
+    else
+        Next = Acc
+    end,
+    read_rules(read_line(), Next, Rules).
+
+parse_rule(['a', 't', ' ' | Coordinates], Rule) =>
+    parse_pair(Coordinates, X, Y),
+    Rule = $at(X, Y).
+parse_rule(['b', 'e', 't', 'w', 'e', 'e', 'n', ' ' | Names], Rule) =>
+    append(A, [' ', 'a', 'n', 'd', ' ' | B], Names),
+    Rule = $between(A, B).
+parse_rule(Text, Rule) =>
+    append(Coordinates, [' ', 'f', 'r', 'o', 'm', ' ' | Base], Text),
+    parse_pair(Coordinates, DX, DY),
+    Rule = $offset(Base, DX, DY).
+
+parse_pair(Text, X, Y) =>
+    Compact = [Char : Char in Text, Char != ' '],
+    append(Left, [',' | Right], Compact),
+    parse_int(Left, X),
+    parse_int(Right, Y).
+
+parse_int(['+' | Digits], N) => N = to_integer(Digits).
+parse_int(Digits, N) => N = to_integer(Digits).
+
